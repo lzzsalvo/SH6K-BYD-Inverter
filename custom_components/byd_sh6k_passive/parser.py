@@ -359,7 +359,7 @@ class BydPassiveClient:
         mode = u16be(payload, 0)
         if mode not in (0, 1, 2) or any(payload[2:]):
             return
-        names = {0: "Backup", 1: "Autoconsumo", 2: "Priorita all'immissione"}
+        names = {0: "Autoconsumo", 1: "Priorità all'immissione", 2: "Backup"}
         self.states["modalita_operativa"] = names[mode]
         self.observed["1_16_36"] = {
             "unit": 1, "fc": 16, "address": 36, "quantity": 11,
