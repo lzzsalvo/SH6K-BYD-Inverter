@@ -295,27 +295,6 @@ class BydPassiveClient:
             safety += 1
             unit = self.buffer[0]
             fc = self.buffer[1]
-            # FC16 (0x10): osserva le richieste di cambio modalita.
-            # La connessione resta passiva: nessuna scrittura viene inviata.
-            if unit == 1 and fc == 16:
-                if len(self.buffer) < 8:
-                    break
-                # Risposta FC16: slave, funzione, indirizzo, quantita, CRC.
-                if valid_crc(bytes(self.buffer[:8])):
-                    del self.buffer[:8]
-                    continue
-                byte_count = self.buffer[6]
-                frame_length = 9 + byte_count
-                if byte_count <= 246 and frame_length <= 255:
-                    if len(self.buffer) < frame_length:
-                        break
-                    frame = bytes(self.buffer[:frame_length])
-                    if valid_crc(frame) and byte_count == 2 * u16be(frame, 4):
-                        self._parse_write_request(frame)
-                        del self.buffer[:frame_length]
-                        continue
-                del self.buffer[0]
-                continue
             if unit < 1 or unit > 247 or fc not in (3, 4):
                 del self.buffer[0]
                 continue
@@ -347,27 +326,6 @@ class BydPassiveClient:
             self.last_publish = now
             self.hass.async_create_task(self._async_store())
             self._notify()
-
-    # def _parse_write_request(self, frame: bytes) -> None:
-        # """Riconosce il comando FC16 osservato nella cattura BYD SH6K.
-
-        # Il valore e la modalita richiesta, non una conferma dell'inverter.
-        # """
-        # address = u16be(frame, 2)
-        # quantity = u16be(frame, 4)
-        # if address != 0x0024 or quantity != 11 or frame[6] != 22:
-            # return
-        # payload = frame[7:29]
-        # mode = u16be(payload, 0)
-        # if mode not in (0, 1, 2):
-            # return
-        # names = {0: "Autoconsumo", 1: "Priorità all'immissione", 2: "Backup"}
-        # self.states["modalita_operativa"] = names[mode]
-        # self.observed["1_16_36"] = {
-            # "unit": 1, "fc": 16, "address": 36, "quantity": 11,
-            # "value": mode, "last_seen": datetime.now().isoformat(),
-        # }
-        # self._notify()
 
     def _parse_response(self, unit: int, fc: int, start_address: int, quantity: int, data_part: bytes) -> None:
         for idx in range(quantity):
