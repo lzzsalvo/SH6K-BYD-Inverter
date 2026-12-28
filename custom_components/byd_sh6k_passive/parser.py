@@ -68,6 +68,8 @@ REGISTER_MAP: dict[str, RegisterConfig | list[RegisterConfig]] = {
     "144_3_24717": RegisterConfig("anno_installazione", 1, False, 0),
 
     # Inverter / Meter - slave 1, FC4
+    # Modalita operativa letta via FC3, slave 1, registro 36.
+    "1_3_36": RegisterConfig("modalita_operativa", type="enum", values={0: "Autoconsumo", 1: "Priorità all'immissione", 2: "Backup"}),
     "1_4_2048": RegisterConfig("assorbimento_rete", 1, True, 0),
     "1_4_203": RegisterConfig("potenza_pannelli"),
     "1_4_204": RegisterConfig("assorbimento_casa"),
@@ -179,7 +181,7 @@ class BydPassiveClient:
         self._listeners: list[Callable[[], None]] = []
         self.buffer = bytearray()
         self.last_req = persisted.get("last_req", {})
-        self.states = {k: v for k, v in persisted.get("states", {}).items() if k not in DEPRECATED_KEYS}
+        self.states = {k: v for k, v in persisted.get("states", {}).items() if k not in DEPRECATED_KEYS and k != "modalita_operativa"}
         self.raw_registers = persisted.get("raw_registers", {})
         self.raw_power_values = persisted.get("raw_power_values", {})
         self.observed = persisted.get("observed", {})
@@ -346,26 +348,26 @@ class BydPassiveClient:
             self.hass.async_create_task(self._async_store())
             self._notify()
 
-    def _parse_write_request(self, frame: bytes) -> None:
-        """Riconosce il comando FC16 osservato nella cattura BYD SH6K.
+    # def _parse_write_request(self, frame: bytes) -> None:
+        # """Riconosce il comando FC16 osservato nella cattura BYD SH6K.
 
-        Il valore e la modalita richiesta, non una conferma dell'inverter.
-        """
-        address = u16be(frame, 2)
-        quantity = u16be(frame, 4)
-        if address != 0x0024 or quantity != 11 or frame[6] != 22:
-            return
-        payload = frame[7:29]
-        mode = u16be(payload, 0)
-        if mode not in (0, 1, 2) or any(payload[2:]):
-            return
-        names = {0: "Autoconsumo", 1: "Priorità all'immissione", 2: "Backup"}
-        self.states["modalita_operativa"] = names[mode]
-        self.observed["1_16_36"] = {
-            "unit": 1, "fc": 16, "address": 36, "quantity": 11,
-            "value": mode, "last_seen": datetime.now().isoformat(),
-        }
-        self._notify()
+        # Il valore e la modalita richiesta, non una conferma dell'inverter.
+        # """
+        # address = u16be(frame, 2)
+        # quantity = u16be(frame, 4)
+        # if address != 0x0024 or quantity != 11 or frame[6] != 22:
+            # return
+        # payload = frame[7:29]
+        # mode = u16be(payload, 0)
+        # if mode not in (0, 1, 2):
+            # return
+        # names = {0: "Autoconsumo", 1: "Priorità all'immissione", 2: "Backup"}
+        # self.states["modalita_operativa"] = names[mode]
+        # self.observed["1_16_36"] = {
+            # "unit": 1, "fc": 16, "address": 36, "quantity": 11,
+            # "value": mode, "last_seen": datetime.now().isoformat(),
+        # }
+        # self._notify()
 
     def _parse_response(self, unit: int, fc: int, start_address: int, quantity: int, data_part: bytes) -> None:
         for idx in range(quantity):
