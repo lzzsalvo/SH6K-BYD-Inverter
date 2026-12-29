@@ -72,6 +72,9 @@ REGISTER_MAP: dict[str, RegisterConfig | list[RegisterConfig]] = {
     "1_3_36": RegisterConfig("modalita_operativa", type="enum", values={0: "Autoconsumo", 1: "Priorità all'immissione", 2: "Backup"}),
     "1_3_37": RegisterConfig("abilitazione_carica_1", type="enum", values={0: "Disattivata", 1: "Attivata"}),
     "1_3_42": RegisterConfig("abilitazione_carica_2", type="enum", values={0: "Disattivata", 1: "Attivata"}),
+    # Fasce di scarica: slave 1, FC3, registri 124-133.
+    "1_3_124": RegisterConfig("abilitazione_scarica_1", type="enum", values={0: "Disattivata", 1: "Attivata"}),
+    "1_3_129": RegisterConfig("abilitazione_scarica_2", type="enum", values={0: "Disattivata", 1: "Attivata"}),
     "1_4_2048": RegisterConfig("assorbimento_rete", 1, True, 0),
     "1_4_203": RegisterConfig("potenza_pannelli"),
     "1_4_204": RegisterConfig("assorbimento_casa"),
@@ -144,6 +147,10 @@ SENSOR_DESCRIPTIONS: dict[str, dict[str, Any]] = {
     "orario_carica_2": {"name": "Intervallo Carica 2", "icon": "mdi:clock-outline"},
     "abilitazione_carica_1": {"name": "Abilitazione Carica 1", "icon": "mdi:battery-charging"},
     "abilitazione_carica_2": {"name": "Abilitazione Carica 2", "icon": "mdi:battery-charging"},
+    "orario_scarica_1": {"name": "Intervallo Scarica 1", "icon": "mdi:clock-outline"},
+    "orario_scarica_2": {"name": "Intervallo Scarica 2", "icon": "mdi:clock-outline"},
+    "abilitazione_scarica_1": {"name": "Abilitazione Scarica 1", "icon": "mdi:battery-arrow-down"},
+    "abilitazione_scarica_2": {"name": "Abilitazione Scarica 2", "icon": "mdi:battery-arrow-down"},
     "versione_software_dsp1": {"name": "Versione Software DSP1", "entity_category": "diagnostic"},
     "versione_software_dsp2": {"name": "Versione Software DSP2", "entity_category": "diagnostic"},
     "versione_software_arm": {"name": "Versione Software ARM", "entity_category": "diagnostic"},
@@ -395,6 +402,9 @@ class BydPassiveClient:
         # Aggiorna gli intervalli solo dopo aver letto i registri FC3.
         if unit == 1 and fc == 3 and start_address <= 46 and start_address + quantity > 38:
             self._update_charge_intervals()
+        # La lettura FC3 del blocco 124-133 aggiorna le fasce di scarica.
+        if unit == 1 and fc == 3 and start_address <= 133 and start_address + quantity > 124:
+            self._update_discharge_intervals()
 
     def _update_charge_intervals(self) -> None:
         """Costruisce le due fasce HH:MM-HH:MM dai registri FC3 38-46."""
@@ -409,6 +419,30 @@ class BydPassiveClient:
                     break
                 values.append(item.get("raw_unsigned"))
             key = f"orario_carica_{slot}"
+            if len(values) != 4 or not all(isinstance(v, int) for v in values):
+                continue
+            start_hour, start_min, end_hour, end_min = values
+            if not (0 <= start_hour < 24 and 0 <= end_hour < 24
+                    and 0 <= start_min < 60 and 0 <= end_min < 60):
+                self.states.pop(key, None)
+                continue
+            self.states[key] = (
+                f"{start_hour:02d}:{start_min:02d}-{end_hour:02d}:{end_min:02d}"
+            )
+
+    def _update_discharge_intervals(self) -> None:
+        """Costruisce le fasce di scarica HH:MM-HH:MM dalle letture FC3."""
+        for slot, addresses in (
+            (1, (125, 126, 127, 128)),
+            (2, (130, 131, 132, 133)),
+        ):
+            values = []
+            for address in addresses:
+                item = self.raw_registers.get(f"1_3_{address}")
+                if not item:
+                    break
+                values.append(item.get("raw_unsigned"))
+            key = f"orario_scarica_{slot}"
             if len(values) != 4 or not all(isinstance(v, int) for v in values):
                 continue
             start_hour, start_min, end_hour, end_min = values
