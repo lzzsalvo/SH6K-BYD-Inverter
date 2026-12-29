@@ -70,6 +70,10 @@ REGISTER_MAP: dict[str, RegisterConfig | list[RegisterConfig]] = {
     # Inverter / Meter - slave 1, FC4
     # Modalita operativa letta via FC3, slave 1, registro 36.
     "1_3_36": RegisterConfig("modalita_operativa", type="enum", values={0: "Autoconsumo", 1: "Priorità all'immissione", 2: "Backup"}),
+    # Soglie SOC batteria: slave 1, FC3, registri 49, 50 e 52.
+    "1_3_49": RegisterConfig("soc_minimo_isola"),
+    "1_3_50": RegisterConfig("soc_massimo_batteria"),
+    "1_3_52": RegisterConfig("soc_minimo_rete"),
     "1_3_37": RegisterConfig("abilitazione_carica_1", type="enum", values={0: "Disattivata", 1: "Attivata"}),
     "1_3_42": RegisterConfig("abilitazione_carica_2", type="enum", values={0: "Disattivata", 1: "Attivata"}),
     # Fasce di scarica: slave 1, FC3, registri 124-133.
@@ -143,6 +147,9 @@ SENSOR_DESCRIPTIONS: dict[str, dict[str, Any]] = {
     "stato_inverter_raw": {"name": "Stato Inverter Raw", "entity_category": "diagnostic"},
     "stato_inverter": {"name": "Stato Inverter"},
     "modalita_operativa": {"name": "Modalità Operativa", "icon": "mdi:home-battery", "entity_category": "diagnostic"},
+    "soc_minimo_isola": {"name": "SOC Minimo ad Isola", "unit": "%", "state_class": "measurement", "icon": "mdi:battery-low"},
+    "soc_massimo_batteria": {"name": "SOC Massimo Batteria", "unit": "%", "state_class": "measurement", "icon": "mdi:battery-high"},
+    "soc_minimo_rete": {"name": "SOC Minimo in Rete", "unit": "%", "state_class": "measurement", "icon": "mdi:battery-low"},
     "orario_carica_1": {"name": "Intervallo Carica 1", "icon": "mdi:clock-outline"},
     "orario_carica_2": {"name": "Intervallo Carica 2", "icon": "mdi:clock-outline"},
     "abilitazione_carica_1": {"name": "Abilitazione Carica 1", "icon": "mdi:battery-charging"},
